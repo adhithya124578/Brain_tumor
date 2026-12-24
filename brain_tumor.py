@@ -12,11 +12,11 @@ import tensorflow as tf
 import json
 ###################################################################
 
-ARTIFACTS_DIR = Path(r"C:\ml\mfp\artifacts")
+ARTIFACTS_DIR = Path(".")
 
 st.set_page_config(page_title="Brain Tumor MRI Preprocessing Dashboard", layout="wide")
 
-DEFAULT_DATASET_DIR = r"C:\ml\mfp\archive (1)"
+DEFAULT_DATASET_DIR = r"archive (1)"
 SUPPORTED_EXTS = (".png", ".jpg", ".jpeg", ".bmp", ".webp")
 SUPABASE_TABLE = "det"
 
