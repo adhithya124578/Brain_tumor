@@ -1,0 +1,11 @@
+{
+  "test_loss": 0.5955456495285034,
+  "test_accuracy": 0.8456249833106995,
+  "classes": {
+    "glioma": 0,
+    "meningioma": 1,
+    "notumor": 2,
+    "pituitary": 3
+  },
+  "epochs_ran": 12
+}
