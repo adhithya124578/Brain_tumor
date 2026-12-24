@@ -1,7 +1,7 @@
 hashlib
 os
 sqlite3
-cv2
+opencv-python
 matplotlib
 numpy
 pandas
