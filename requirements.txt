@@ -1,11 +1,6 @@
-hashlib
-os
-sqlite3
 opencv-python
 matplotlib
 numpy
 pandas
 streamlit
 tensorflow
-pathlib
-json
