@@ -1,5 +1,6 @@
 import hashlib
 import os
+from supabase import create_client
 import sqlite3
 #import cv2
 import matplotlib.pyplot as plt
@@ -13,6 +14,12 @@ import json
 ###################################################################
 
 ARTIFACTS_DIR = Path(r"C:\ml\mfp\artifacts")
+
+url = os.getenv("SUPABASE_URL")
+
+key = os.getenv("SUPABASE_ANON_KEY")
+
+supabase = create_client(url,key)
 
 st.set_page_config(page_title="Brain Tumor MRI Preprocessing Dashboard", layout="wide")
 
