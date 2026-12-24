@@ -1,0 +1,11 @@
+hashlib
+os
+sqlite3
+cv2
+matplotlib
+numpy
+pandas
+streamlit
+tensorflow
+pathlib
+json
