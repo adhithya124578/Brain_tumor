@@ -5,3 +5,4 @@ pandas
 streamlit
 tensorflow
 supabase
+scipy
