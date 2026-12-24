@@ -1,12 +1,11 @@
 import hashlib
 import os
-from supabase import create_client
-import sqlite3
-#import cv2
+import cv2
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import streamlit as st
+from supabase import Client, create_client
 from tensorflow.keras.preprocessing.image import ImageDataGenerator
 from pathlib import Path
 import tensorflow as tf
@@ -15,17 +14,28 @@ import json
 
 ARTIFACTS_DIR = Path(r"C:\ml\mfp\artifacts")
 
-url = os.getenv("SUPABASE_URL")
-
-key = os.getenv("SUPABASE_ANON_KEY")
-
-supabase = create_client(url,key)
-
 st.set_page_config(page_title="Brain Tumor MRI Preprocessing Dashboard", layout="wide")
 
-DB_PATH = "l_p.db"
 DEFAULT_DATASET_DIR = r"C:\ml\mfp\archive (1)"
 SUPPORTED_EXTS = (".png", ".jpg", ".jpeg", ".bmp", ".webp")
+SUPABASE_TABLE = "det"
+
+
+@st.cache_resource
+def get_supabase_client() -> Client:
+    url = os.getenv("SUPABASE_URL") or st.secrets.get("SUPABASE_URL", "")
+    key = (
+        os.getenv("SUPABASE_SERVICE_ROLE_KEY")
+        or os.getenv("SUPABASE_ANON_KEY")
+        or st.secrets.get("SUPABASE_SERVICE_ROLE_KEY", "")
+        or st.secrets.get("SUPABASE_ANON_KEY", "")
+    )
+    if not url or not key:
+        raise RuntimeError(
+            "Missing SUPABASE_URL or SUPABASE_ANON_KEY / SUPABASE_SERVICE_ROLE_KEY."
+        )
+    return create_client(url, key)
+
 
 @st.cache_resource
 def load_mri_artifacts(artifacts_dir: Path = ARTIFACTS_DIR):
@@ -51,48 +61,57 @@ def preprocess_for_model(rgb_img: np.ndarray, target_size: int = 224) -> np.ndar
     normalized = resized.astype(np.float32) / 255.0
     return np.expand_dims(normalized, axis=0)
 
-def init_db():
-    conn = sqlite3.connect(DB_PATH)
-    cur = conn.cursor()
-    cur.execute(
-        "CREATE TABLE IF NOT EXISTS det (email TEXT PRIMARY KEY, password TEXT, name TEXT)"
-    )
-    conn.commit()
-    conn.close()
-
 
 def hash_password(pw: str) -> str:
     return hashlib.sha256(pw.encode()).hexdigest()
 
 
 def register_user(email: str, name: str, password: str):
-    conn = sqlite3.connect(DB_PATH)
-    cur = conn.cursor()
+    supabase = get_supabase_client()
     clean_email = email.strip().lower()
-    try:
-        cur.execute(
-            "INSERT INTO det (email, password, name) VALUES (?, ?, ?)",
-            (clean_email, hash_password(password), name.strip()),
-        )
-        conn.commit()
-        return True, "Account created. Please log in."
-    except sqlite3.IntegrityError:
+    clean_name = name.strip()
+    pw_hash = hash_password(password)
+
+    existing = (
+        supabase.table(SUPABASE_TABLE)
+        .select("email")
+        .eq("email", clean_email)
+        .limit(1)
+        .execute()
+    )
+    if existing.data:
         return False, "Email already exists."
-    finally:
-        conn.close()
+
+    try:
+        supabase.table(SUPABASE_TABLE).insert(
+            {"email": clean_email, "password": pw_hash, "name": clean_name}
+        ).execute()
+        return True, "Account created. Please log in."
+    except Exception as exc:
+        msg = str(exc).lower()
+        if "duplicate" in msg or "unique" in msg or "23505" in msg:
+            return False, "Email already exists."
+        return False, f"Registration failed: {exc}"
 
 
 def login_user(email: str, password: str):
-    conn = sqlite3.connect(DB_PATH)
-    cur = conn.cursor()
+    supabase = get_supabase_client()
     clean_email = email.strip().lower()
-    cur.execute(
-        "SELECT email, name FROM det WHERE email=? AND password=?",
-        (clean_email, hash_password(password)),
+    pw_hash = hash_password(password)
+
+    res = (
+        supabase.table(SUPABASE_TABLE)
+        .select("email, name")
+        .eq("email", clean_email)
+        .eq("password", pw_hash)
+        .limit(1)
+        .execute()
     )
-    row = cur.fetchone()
-    conn.close()
-    return row
+    if not res.data:
+        return None
+    row = res.data[0]
+    return (row["email"], row["name"])
+
 
 @st.cache_data(show_spinner=False)
 def index_mri_dataset(root_dir: str) -> pd.DataFrame:
@@ -181,7 +200,6 @@ def augment_sample(rgb: np.ndarray, seed: int = 42):
 
     return gen_imgs, noisy, jittered
 
-init_db()
 
 if "auth_user" not in st.session_state:
     st.session_state.auth_user = None
@@ -215,7 +233,7 @@ if st.session_state.auth_user is None:
                 else:
                     st.error("Invalid email or password.")
     st.stop()
-    
+
 user = st.session_state.auth_user
 top_l, top_r = st.columns([6, 1])
 with top_l:
